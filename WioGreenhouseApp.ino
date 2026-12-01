@@ -20,7 +20,7 @@ const int relayPin[] = { 12, 13 }; // Relay pins
 const int enablePin = 15; // Enable power to other pins
 const uint8_t MAX_RELAYS = 2;
 
-const char versionString[] = "WioGreenhouse 2026.3";
+const char versionString[] = "WioGreenhouse 2026.4";
 
 WiFiUDP udp;
 mDNSResolver::Resolver resolver(udp);
@@ -563,14 +563,15 @@ void WioGreenhouseApp::handleMQTTMessage(char* topic, byte* payload, unsigned in
 /**
  * Sets or unsets the relay for a specified amount of time.
  * @param delay Amount of time until relay resets back, in ms. Pass 0 to leave the delay unchanged.
+ * @return The actual delay that was set, in ms.
 */
-void WioGreenhouseApp::setRelay(uint8_t relayIndex, bool on, unsigned long delay)
+unsigned long WioGreenhouseApp::setRelay(uint8_t relayIndex, bool on, unsigned long delay)
 {
   if (relayIndex >= MAX_RELAYS)
   {
     printTime();
     Serial.println("Invalid relay index");
-    return;
+    return 0;
   }
 
   printTime();
@@ -582,18 +583,22 @@ void WioGreenhouseApp::setRelay(uint8_t relayIndex, bool on, unsigned long delay
   Serial.print((delay==0) ? RELAY_OVERRIDE : delay);
   Serial.println(")");
 
+  unsigned long newDelay = delay == 0 ? RELAY_OVERRIDE : delay;
   if (on)
   {
     _relayOverride[relayIndex] = 1;
-    _relayTimer[relayIndex].setDelay(delay == 0 ? RELAY_OVERRIDE : delay);
+    _relayTimer[relayIndex].setDelay(newDelay);
     _relayTimer[relayIndex].Reset();
+    return RELAY_OVERRIDE;
   }
   else
   {
     _relayOverride[relayIndex] = 2;
-    _relayTimer[relayIndex].setDelay(delay == 0 ? RELAY_OVERRIDE : delay);
+    _relayTimer[relayIndex].setDelay(newDelay);
     _relayTimer[relayIndex].Reset();
   }
+
+  return newDelay;
 }
 
 String WioGreenhouseApp::getDate() const

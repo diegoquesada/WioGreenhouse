@@ -86,11 +86,13 @@ void WioGreenhouseServer::getStatus()
       String( "\n  \"relays\": {") +
       String( "\n    \"relay1\": {") +
       String( "\n      \"on\": ")        + (_app.isRelayOn(0) ? "true, " : "false, ") +
-      String( "\n      \"override\":" )  + (_app.getRelayOverride(0) ? "true, " : "false, ") +
+      String( "\n      \"override\": " )  + (_app.getRelayOverride(0) ? "true, " : "false, ") +
+      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(0)) + "," +
       String( "\n    },") +
       String( "\n    \"relay2\": {") +
       String( "\n      \"on\": ")        + (_app.isRelayOn(1) ? "true, " : "false, ") +
       String( "\n      \"override\": ")  + (_app.getRelayOverride(1) ? "true, " : "false, ") +
+      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(1)) + "," +
       String( "\n    }") +
       String( "\n  },") +
       String( "\n  \"fan\": ")           + (_app.isFanOn() ? "true" : "false") +
@@ -148,12 +150,12 @@ void WioGreenhouseServer::setRelay()
     
     if (arg(0) == "yes")
     {
-      _app.setRelay(relayIndex, true, delayValue);
+      delayValue = _app.setRelay(relayIndex, true, delayValue);
       send(200, "text/plain", String("Relay turned on for ") + String(delayValue) + "ms.\n");
     }
     else if (arg(0) == "no")
     {
-      _app.setRelay(relayIndex, false, delayValue);
+      delayValue = _app.setRelay(relayIndex, false, delayValue);
       send(200, "text/plain", String("Relay turned off for ") + String(delayValue) + "ms.\n");
     }
     else
