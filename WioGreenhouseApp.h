@@ -31,7 +31,8 @@ public:
 
     bool isRelayOn(uint8_t relayIndex) const { return _relayState[relayIndex]; }
     bool getRelayOverride(uint8_t relayIndex) const { return _relayOverride[relayIndex]; }
-    void setRelay(uint8_t relayIndex, bool on, unsigned long delay);
+    unsigned long getRelayDelay(uint8_t relayIndex) const { return _relayTimer[relayIndex].getDelay(); }
+    unsigned long setRelay(uint8_t relayIndex, bool on, unsigned long delay);
 
     bool isFanOn() const { return _fanOn; }
 

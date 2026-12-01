@@ -9,6 +9,21 @@ Copyright 2024 Diego Quesada
 - Logs light, temp and humidity to MQTT broker
 - Humidity-driven circulation fan
 
+## How to start
+You will need:
+1. [Arduino IDE](https://www.arduino.cc/en/software/) or [Visual Studio Code](https://code.visualstudio.com/)
+2. [Arduino core for ESP8266](https://github.com/esp8266/Arduino)
+3. WioLink or other ESP8266 board
+4. Various sensors as needed, along with their Arduino libraries
+
+### Library dependencies
+* Grove Temp and Humidity sensor v2.0.2: https://github.com/Seeed-Studio/Grove_Temperature_And_Humidity_Sensor
+* Arduino client for MQTT 2.8: https://github.com/knolleary/pubsubclient
+* Adafruit TSL2561 sensor v1.1.2: https://github.com/adafruit/Adafruit_TSL2561
+* NTPClient v3.2.1: https://github.com/arduino-libraries/NTPClient
+* ArduinoJson v7.3.0: https://github.com/bblanchon/ArduinoJson
+* mNDSResolver 1.0.0: https://github.com/lbussy/mDNSResolver
+
 ## Required connections
 ```mermaid
 graph TD;
@@ -19,14 +34,6 @@ graph TD;
    A --> |D2| F[Fan Control]
 ```
 
-## Library dependencies
-* Arduino core for the ESP8266 chip: https://github.com/esp8266/Arduino
-* Grove Temp and Humidity sensor v2.0.2: https://github.com/Seeed-Studio/Grove_Temperature_And_Humidity_Sensor
-* Arduino client for MQTT 2.8: https://github.com/knolleary/pubsubclient
-* Adafruit TSL2561 sensor v1.1.2: https://github.com/adafruit/Adafruit_TSL2561
-* NTPClient v3.2.1: https://github.com/arduino-libraries/NTPClient
-* PubSubClient v2.8.0: http://pubsubclient.knolleary.net/
-* ArduinoJson v7.3.0: https://github.com/bblanchon/ArduinoJson
 
 ## Device configuration
 The device subscribes to the `wioLink/device_id/config` topic to update its configuration. The topic has the following format:
