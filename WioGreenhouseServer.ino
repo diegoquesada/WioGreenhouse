@@ -18,6 +18,7 @@ bool WioGreenhouseServer::init()
   on("/setRelay", handleRelay);
   on("/relayTime", handleRelayTime);
   on("/sensors", handleSensors);
+  on("/setFan", handleFan);
   
   enableCORS(true);
   begin();
@@ -60,6 +61,11 @@ bool WioGreenhouseServer::init()
   _singleton->getSensors();
 }
 
+/*static*/ void WioGreenhouseServer::handleFan()
+{
+  _singleton->setFan();
+}
+
 void WioGreenhouseServer::getHomepage()
 {
     Serial.println("HTTP server: request for root.");
@@ -86,16 +92,19 @@ void WioGreenhouseServer::getStatus()
       String( "\n  \"relays\": {") +
       String( "\n    \"relay1\": {") +
       String( "\n      \"on\": ")        + (_app.isRelayOn(0) ? "true, " : "false, ") +
-      String( "\n      \"override\": " )  + (_app.getRelayOverride(0) ? "true, " : "false, ") +
-      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(0)) + "," +
+      String( "\n      \"override\": " ) + (_app.getRelayOverride(0) ? "true, " : "false, ") +
+      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(0)) +
       String( "\n    },") +
       String( "\n    \"relay2\": {") +
       String( "\n      \"on\": ")        + (_app.isRelayOn(1) ? "true, " : "false, ") +
       String( "\n      \"override\": ")  + (_app.getRelayOverride(1) ? "true, " : "false, ") +
-      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(1)) + "," +
+      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(1)) +
       String( "\n    }") +
       String( "\n  },") +
-      String( "\n  \"fan\": ")           + (_app.isFanOn() ? "true" : "false") +
+      String( "\n  \"fan\": {") +
+      String( "\n    \"on\": ")          + (_app.isFanOn() ? "true," : "false,") +
+      String( "\n    \"humidityThreshold\": ") + String(_app.getFanHumidityThreshold()) +
+      String( "\n  }") +
       String( "\n}"));
   }
 }
@@ -126,6 +135,7 @@ void WioGreenhouseServer::setRelay()
   {
     send(405, "text/plain", "Method Not Allowed");
     Serial.println(method()==HTTP_POST ? "POST" : method()==HTTP_PUT ? "PUT" : "GET");
+    return;
   }
   
   if (argName(0) == "on")
@@ -179,5 +189,40 @@ void WioGreenhouseServer::getSensors()
       String("{\n  \"temperature\": ") + _app.getDevices().getTemp() + ", " +
       String( "\n  \"humidity\": ")    + _app.getDevices().getHum() + ", " +
       String( "\n  \"lux\": ")         + _app.getDevices().getLux() + "\n}\n");
+  }
+}
+
+void WioGreenhouseServer::setFan()
+{
+  if (method() != HTTP_POST)
+  {
+    send(405, "text/plain", "Method Not Allowed");
+    Serial.println(method()==HTTP_POST ? "POST" : method()==HTTP_PUT ? "PUT" : "GET");
+    return;
+  }
+  
+  if (!hasArg("on"))
+    return;
+
+  unsigned long delayValue = 0; // zero means don't change
+  if (hasArg("delay"))
+  {
+    delayValue = arg("delay").toInt();
+    if (delayValue < 5000) delayValue = 0; // Ignore invalid values
+  }
+
+  if (arg("on") == "yes")
+  {
+    delayValue = _app.setFan(true, delayValue);
+    send(200, "text/plain", String("Fan turned on for ") + String(delayValue) + "ms.\n");
+  }
+  else if (arg(0) == "no")
+  {
+    delayValue = _app.setFan(false, delayValue);
+    send(200, "text/plain", String("Fan turned off for ") + String(delayValue) + "ms.\n");
+  }
+  else
+  {
+    send(400, "text/plain", String("Relay status not specified or invalid\n"));
   }
 }

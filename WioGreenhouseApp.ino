@@ -562,7 +562,7 @@ void WioGreenhouseApp::handleMQTTMessage(char* topic, byte* payload, unsigned in
 
 /**
  * Sets or unsets the relay for a specified amount of time.
- * @param delay Amount of time until relay resets back, in ms. Pass 0 to leave the delay unchanged.
+ * @param delay Amount of time that the relay will remain overriden, in ms. Pass 0 to leave the delay unchanged.
  * @return The actual delay that was set, in ms.
 */
 unsigned long WioGreenhouseApp::setRelay(uint8_t relayIndex, bool on, unsigned long delay)
@@ -587,16 +587,32 @@ unsigned long WioGreenhouseApp::setRelay(uint8_t relayIndex, bool on, unsigned l
   if (on)
   {
     _relayOverride[relayIndex] = 1;
-    _relayTimer[relayIndex].setDelay(newDelay);
-    _relayTimer[relayIndex].Reset();
-    return RELAY_OVERRIDE;
   }
   else
   {
     _relayOverride[relayIndex] = 2;
-    _relayTimer[relayIndex].setDelay(newDelay);
-    _relayTimer[relayIndex].Reset();
   }
+
+  _relayTimer[relayIndex].setDelay(newDelay);
+  _relayTimer[relayIndex].Reset();
+
+  return newDelay;
+}
+
+/**
+ * Turns the fan on or off for a specified amount of time.
+ * @param on    true to turn fan ON, false to turn OFF
+ * @param delay Amount of time that the fan will remain overridden, in ms. Pass 0 to leave delay unchanged.
+ */
+unsigned long WioGreenhouseApp::setFan(bool on, unsigned long delay)
+{
+  _fanOn = on;
+  digitalWrite(fanPin, _fanOn ? HIGH : LOW);
+  _fanOverride = _fanOn ? 1 : 2;
+
+  unsigned long newDelay = delay == 0 ? FAN_OVERRIDE : delay;
+  _fanOverrideTimer.setDelay(newDelay);
+  _fanOverrideTimer.Reset();
 
   return newDelay;
 }
