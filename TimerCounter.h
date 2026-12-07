@@ -42,6 +42,10 @@ public:
         _lastTime = millis();
         if (_lastTime == 0) _lastTime++; // zero is a special case.
     }
+    void Set()
+    {
+        _lastTime = 0;
+    }
     void Dump()
     {
         Serial.print("_delay = ");

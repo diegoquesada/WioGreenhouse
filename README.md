@@ -18,11 +18,11 @@ You will need:
 
 ### Library dependencies
 * Grove Temp and Humidity sensor v2.0.2: https://github.com/Seeed-Studio/Grove_Temperature_And_Humidity_Sensor
-* Arduino client for MQTT 2.8: https://github.com/knolleary/pubsubclient
-* Adafruit TSL2561 sensor v1.1.2: https://github.com/adafruit/Adafruit_TSL2561
+* Arduino client for MQTT 2.8.0: https://github.com/knolleary/pubsubclient
+* Adafruit TSL2561 sensor v1.1.3: https://github.com/adafruit/Adafruit_TSL2561
 * NTPClient v3.2.1: https://github.com/arduino-libraries/NTPClient
-* ArduinoJson v7.3.0: https://github.com/bblanchon/ArduinoJson
-* mNDSResolver 1.0.0: https://github.com/lbussy/mDNSResolver
+* ArduinoJson v7.4.3: https://github.com/bblanchon/ArduinoJson
+* mDNSResolver 1.0.0: https://github.com/lbussy/mDNSResolver
 
 ## Required connections
 ```mermaid

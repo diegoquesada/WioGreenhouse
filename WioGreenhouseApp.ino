@@ -20,7 +20,7 @@ const int relayPin[] = { 12, 13 }; // Relay pins
 const int enablePin = 15; // Enable power to other pins
 const uint8_t MAX_RELAYS = 2;
 
-const char versionString[] = "WioGreenhouse 2026.4";
+const char versionString[] = "WioGreenhouse 2026.5";
 
 WiFiUDP udp;
 mDNSResolver::Resolver resolver(udp);
@@ -41,8 +41,7 @@ char *_tempJson = nullptr;
 WioGreenhouseApp::WioGreenhouseApp() :
     _devices(DEFAULT_UPDATE_INTERVAL),
     _powerTimer(POWER_INTERVAL),
-    _fanTimer(FAN_INTERVAL),
-    _fanOverrideTimer(FAN_INTERVAL),
+    _fan(fanPin),
     _pubSubClient(_wifiClient),
     _webServer(*this)
 {
@@ -258,7 +257,7 @@ void WioGreenhouseApp::loop()
   {
     // Update relays and fan if we updated sensors, or have been overridden.
     if (sensorsUpdate != 2 ||
-        _relayOverride[0] != 0 || _relayOverride[1] != 0 || _fanOverride != 0)
+        _relayOverride[0] != 0 || _relayOverride[1] != 0 || _fan.IsFanOverridden())
     {
       /*printTime();
       Serial.print("Updating relays, free heap: ");
@@ -272,7 +271,7 @@ void WioGreenhouseApp::loop()
         pushUpdate(relayTopic, _tempJson);
       }
 
-      updateFan();
+      _fan.updateFan();
 
       yield(); // Feed watchdog periodically
     }
@@ -390,38 +389,6 @@ bool WioGreenhouseApp::updateRelay(uint8_t relayIndex)
   }
 }
 
-bool WioGreenhouseApp::updateFan()
-{
-  if (_fanOverride != 0)
-  {
-    if (_fanOverrideTimer.IsItTime())
-    {
-      _fanOverride = 0;
-      printTime(); Serial.println("Fan override has expired, setting back.");
-    }
-    else
-    {
-      return false; // Fan is overridden, don't change state.
-    }
-  }
-
-  if (_devices.getHum() > _fanHumidityThreshold && !_fanOn)
-  {
-    Serial.println("Turning fan ON");
-    digitalWrite(fanPin, HIGH);
-    _fanTimer.Reset();
-    _fanOn = true;
-  }
-  else if (_fanOn && _fanTimer.IsItTime())
-  {
-    Serial.println("Turning fan OFF");
-    digitalWrite(fanPin, LOW);
-    _fanOn = false;
-  }
-
-  return true;
-}
-
 /**
  * Receives MQTT notifications for any subscribed topics.
  */
@@ -514,18 +481,12 @@ void WioGreenhouseApp::handleMQTTMessage(char* topic, byte* payload, unsigned in
     {
       if (fanConfig["state"] == "on")
       {
-        _fanOn = true;
-        digitalWrite(fanPin, HIGH);
-        _fanOverride = 1;
-        _fanOverrideTimer.Reset();
+        _fan.setOverride(true);
         printTime(); Serial.println("Fan turned ON via config");
       }
       else if (fanConfig["state"] == "off")
       {
-        _fanOn = false;
-        digitalWrite(fanPin, LOW);
-        _fanOverride = 2;
-        _fanOverrideTimer.Reset();
+        _fan.setOverride(false);
         printTime(); Serial.println("Fan turned OFF via config");
       }
     }
@@ -533,11 +494,15 @@ void WioGreenhouseApp::handleMQTTMessage(char* topic, byte* payload, unsigned in
     if (fanConfig.containsKey("humidity") )
     {
       uint8_t humidityThreshold = fanConfig["humidity"].as<uint8_t>();
-      if (humidityThreshold >= 20 && humidityThreshold <= 100)
-      {
-        _fanHumidityThreshold = humidityThreshold;
-        printTime(); Serial.print("Fan humidity threshold set to "); Serial.println(_fanHumidityThreshold);
-      }
+      _fan.setHumidityThreshold(humidityThreshold);
+      printTime(); Serial.print("Fan humidity threshold set to "); Serial.println(humidityThreshold);
+    }
+
+    if (fanConfig.containsKey("minimumRun"))
+    {
+      uint8_t minimumRun = fanConfig["minimumRun"].as<uint8_t>();
+      _fan.setMinimumRun(minimumRun);
+      printTime(); Serial.print("Fan minimum runtime set to "); Serial.println(minimumRun); 
     }
   }
 
@@ -595,24 +560,6 @@ unsigned long WioGreenhouseApp::setRelay(uint8_t relayIndex, bool on, unsigned l
 
   _relayTimer[relayIndex].setDelay(newDelay);
   _relayTimer[relayIndex].Reset();
-
-  return newDelay;
-}
-
-/**
- * Turns the fan on or off for a specified amount of time.
- * @param on    true to turn fan ON, false to turn OFF
- * @param delay Amount of time that the fan will remain overridden, in ms. Pass 0 to leave delay unchanged.
- */
-unsigned long WioGreenhouseApp::setFan(bool on, unsigned long delay)
-{
-  _fanOn = on;
-  digitalWrite(fanPin, _fanOn ? HIGH : LOW);
-  _fanOverride = _fanOn ? 1 : 2;
-
-  unsigned long newDelay = delay == 0 ? FAN_OVERRIDE : delay;
-  _fanOverrideTimer.setDelay(newDelay);
-  _fanOverrideTimer.Reset();
 
   return newDelay;
 }

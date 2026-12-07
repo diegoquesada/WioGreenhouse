@@ -103,7 +103,8 @@ void WioGreenhouseServer::getStatus()
       String( "\n  },") +
       String( "\n  \"fan\": {") +
       String( "\n    \"on\": ")          + (_app.isFanOn() ? "true," : "false,") +
-      String( "\n    \"humidityThreshold\": ") + String(_app.getFanHumidityThreshold()) +
+      String( "\n    \"humidityThreshold\": ") + String(_app.getFanHumidityThreshold()) + "," +
+      String( "\n    \"minimumRun\": ")  + (_app.getFanMinimumRun()) +
       String( "\n  }") +
       String( "\n}"));
   }

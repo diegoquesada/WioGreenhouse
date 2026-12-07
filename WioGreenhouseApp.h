@@ -6,6 +6,7 @@
 #include <PubSubClient.h>
 #include "WioGreenhouseDeviceMgr.h"
 #include "WioGreenhouseServer.h"
+#include "WioGreenhouseFan.h"
 
 class WioGreenhouseApp {
 public:
@@ -34,9 +35,10 @@ public:
     unsigned long getRelayDelay(uint8_t relayIndex) const { return _relayTimer[relayIndex].getDelay(); }
     unsigned long setRelay(uint8_t relayIndex, bool on, unsigned long delay);
 
-    bool isFanOn() const { return _fanOn; }
-    unsigned long setFan(bool on, unsigned long delay);
-    uint8_t getFanHumidityThreshold() const { return _fanHumidityThreshold; }
+    bool isFanOn() const { return _fan.IsFanOn(); }
+    unsigned long setFan(bool on, unsigned long delay) { return _fan.setFan(on, delay); }
+    uint8_t getFanHumidityThreshold() const { return _fan.getHumidityThreshold(); }
+    uint8_t getFanMinimumRun() const { return _fan.getMinimumRun(); }
 
     WioGreenhouseDeviceMgr& getDevices() { return _devices; }
     static WioGreenhouseApp& getApp() { return *_singleton; }
@@ -48,7 +50,6 @@ private:
     bool initHTTPServer();
     bool pushUpdate(const char *topic, const char *json, bool retained = false);
     bool updateRelay(uint8_t relayIndex);
-    bool updateFan();
 
     void getSensorsJson(char *jsonOut, size_t bufferSize) const;
     void getRelaysJson(char *jsonOut, size_t bufferSize) const;
@@ -76,13 +77,7 @@ private:
 
     char _deviceName[20] = { 0 };
 
-    const unsigned long FAN_INTERVAL = 2 * 60 * 1000; /// How often to turn the fan on/off, in ms
-    const unsigned long FAN_OVERRIDE = 5 * 60 * 1000; /// If fan overriden via API, this is how long the override will hold.
-    TimerCounter _fanTimer; // Timer for fan control
-    TimerCounter _fanOverrideTimer; // Timer for fan override
-    bool         _fanOn = false; // Current state of the fan
-    uint8_t      _fanOverride = 0; // 0 if not overridden (driven by humidity), 1 is override on, 2 is override off
-    uint8_t      _fanHumidityThreshold = 40; // Humidity threshold for turning the fan on
+    WioGreenhouseFan _fan;
 
     WiFiClient   _wifiClient;
     PubSubClient _pubSubClient;
