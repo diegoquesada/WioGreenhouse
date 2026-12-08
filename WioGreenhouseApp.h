@@ -53,6 +53,7 @@ private:
 
     void getSensorsJson(char *jsonOut, size_t bufferSize) const;
     void getRelaysJson(char *jsonOut, size_t bufferSize) const;
+    void getFansJson(char *jsonOut, size_t bufferSize) const;
 
     static void mqttCallback(char* topic, byte* payload, unsigned int length);
     void handleMQTTMessage(char* topic, byte* payload, unsigned int length);

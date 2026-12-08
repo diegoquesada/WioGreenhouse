@@ -106,7 +106,7 @@ void WioGreenhouseServer::getStatus()
       String( "\n    \"humidityThreshold\": ") + String(_app.getFanHumidityThreshold()) + "," +
       String( "\n    \"minimumRun\": ")  + (_app.getFanMinimumRun()) +
       String( "\n  }") +
-      String( "\n}"));
+      String( "\n}\n"));
   }
 }
 

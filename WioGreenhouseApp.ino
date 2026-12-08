@@ -29,6 +29,7 @@ IPAddress mqttServer(192,168,1,88);
 const uint16_t mqttPort = 1883;
 const char *sensorsTopic = "sensors";
 const char *relayTopic = "relays";
+const char *fanTopic = "fans";
 const char *clientID = "wioclient1";
 
 #define RTC_UTC_TEST 1743198195
@@ -36,6 +37,7 @@ const char *clientID = "wioclient1";
 
 /*static*/ WioGreenhouseApp *WioGreenhouseApp::_singleton = nullptr;
 
+#define TEMP_JSON_SIZE 80
 char *_tempJson = nullptr;
 
 WioGreenhouseApp::WioGreenhouseApp() :
@@ -47,7 +49,7 @@ WioGreenhouseApp::WioGreenhouseApp() :
 {
     _singleton = this;
     //_powerSavingEnabled = true;
-    _tempJson = new char[80];
+    _tempJson = new char[TEMP_JSON_SIZE];
 }
 
 void WioGreenhouseApp::setup()
@@ -234,9 +236,9 @@ void WioGreenhouseApp::loop()
     Serial.print("Pushing sensor update, free heap: ");
     Serial.println(ESP.getFreeHeap()); */
 
-    getSensorsJson(_tempJson, 80);
+    getSensorsJson(_tempJson, TEMP_JSON_SIZE);
     pushUpdate(sensorsTopic, _tempJson);
-    
+
     yield(); // Feed watchdog periodically
   }
   
@@ -267,11 +269,15 @@ void WioGreenhouseApp::loop()
       bool relay2Changed = updateRelay(1);
       if (relay1Changed || relay2Changed)
       {
-        getRelaysJson(_tempJson, 80);
+        getRelaysJson(_tempJson, TEMP_JSON_SIZE);
         pushUpdate(relayTopic, _tempJson);
       }
 
-      _fan.updateFan();
+      if (_fan.updateFan())
+      {
+        getFansJson(_tempJson, TEMP_JSON_SIZE);
+        pushUpdate(fanTopic, _tempJson);
+      }
 
       yield(); // Feed watchdog periodically
     }
@@ -281,7 +287,7 @@ void WioGreenhouseApp::loop()
 }
 
 /**
- * Uploads sensor readings to MQTT broker.
+ * Uploads sensor readings and other status to MQTT broker.
  */
 bool WioGreenhouseApp::pushUpdate(const char *topic, const char *json, bool retained /*=false*/)
 {
@@ -324,6 +330,11 @@ void WioGreenhouseApp::getRelaysJson(char *jsonOut, size_t bufferSize) const
   snprintf(jsonOut, bufferSize,
     "{ \"relay1\": %d, \"relay2\": %d }",
     _relayState[0], _relayState[1] );
+}
+
+void WioGreenhouseApp::getFansJson(char *jsonOut, size_t bufferSize) const
+{
+  snprintf(jsonOut, bufferSize, "{ \"fan1\": %d }", _fan.IsFanOn());
 }
 
 /**

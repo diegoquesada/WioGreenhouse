@@ -54,13 +54,12 @@ void WioGreenhouseFan::setMinimumRun(uint8_t minimumRun)
 /**
  * Evaluate conditions that drive fan operation, and trigger on or off as needed.
  * The fan will turned ON (or kept ON) if:
- * - It has been overriden to be on.
- * - The humidity threshold has been breached.
+ * - It has been overriden to be on and the override timer has not expired.
+ * - The humidity threshold has been exceeded.
  * - The fan has been off for more than a specified maximum running time per hour.
  * The fan will be turned OFF (or kept OFF) if:
- * - It has been overriden to be off.
- * - The humidity threshold is no longer breached.
- * - The 
+ * - It has been overriden to be off and the override timer has not expired.
+ * - The fan has run for the required FAN_INTERVAL time.
  */
 bool WioGreenhouseFan::updateFan()
 {
@@ -86,10 +85,11 @@ bool WioGreenhouseFan::updateFan()
     if (_fanTimer.IsItTime())
     {
       // Running timer expired, turn the fan off and record last time it run.
-        Serial.println("Turning fan OFF");
+        Serial.println("Turning fan OFF due to timer expiry.");
         digitalWrite(_fanPin, LOW);
         _fanLastRun = millis();
         _fanOn = false;
+        return true;
     }
   }
   else
@@ -102,6 +102,7 @@ bool WioGreenhouseFan::updateFan()
         digitalWrite(_fanPin, HIGH);
         _fanTimer.Reset();
         _fanOn = true;
+        return true;
     }
     else
     {
@@ -114,9 +115,10 @@ bool WioGreenhouseFan::updateFan()
         digitalWrite(_fanPin, HIGH);
         _fanTimer.Reset();
         _fanOn = true;
+        return true;
       }
     }
   }
   
-  return true;
+  return false; // No changes made.
 }
