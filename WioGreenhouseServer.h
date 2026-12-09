@@ -20,6 +20,7 @@ private:
     static void handleRelay();
     static void handleRelayTime();
     static void handleSensors();
+    static void handleFan();
 
     void getHomepage();
     void getStatus();
@@ -28,6 +29,7 @@ private:
     void setRelay();
     void setRelayTime();
     void getSensors();
+    void setFan();
 
 private:
     WioGreenhouseApp& _app;

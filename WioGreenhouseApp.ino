@@ -20,7 +20,7 @@ const int relayPin[] = { 12, 13 }; // Relay pins
 const int enablePin = 15; // Enable power to other pins
 const uint8_t MAX_RELAYS = 2;
 
-const char versionString[] = "WioGreenhouse 2026.4";
+const char versionString[] = "WioGreenhouse 2026.5";
 
 WiFiUDP udp;
 mDNSResolver::Resolver resolver(udp);
@@ -29,6 +29,7 @@ IPAddress mqttServer(192,168,1,88);
 const uint16_t mqttPort = 1883;
 const char *sensorsTopic = "sensors";
 const char *relayTopic = "relays";
+const char *fanTopic = "fans";
 const char *clientID = "wioclient1";
 
 #define RTC_UTC_TEST 1743198195
@@ -36,19 +37,19 @@ const char *clientID = "wioclient1";
 
 /*static*/ WioGreenhouseApp *WioGreenhouseApp::_singleton = nullptr;
 
+#define TEMP_JSON_SIZE 80
 char *_tempJson = nullptr;
 
 WioGreenhouseApp::WioGreenhouseApp() :
     _devices(DEFAULT_UPDATE_INTERVAL),
     _powerTimer(POWER_INTERVAL),
-    _fanTimer(FAN_INTERVAL),
-    _fanOverrideTimer(FAN_INTERVAL),
+    _fan(fanPin),
     _pubSubClient(_wifiClient),
     _webServer(*this)
 {
     _singleton = this;
     //_powerSavingEnabled = true;
-    _tempJson = new char[80];
+    _tempJson = new char[TEMP_JSON_SIZE];
 }
 
 void WioGreenhouseApp::setup()
@@ -235,9 +236,9 @@ void WioGreenhouseApp::loop()
     Serial.print("Pushing sensor update, free heap: ");
     Serial.println(ESP.getFreeHeap()); */
 
-    getSensorsJson(_tempJson, 80);
+    getSensorsJson(_tempJson, TEMP_JSON_SIZE);
     pushUpdate(sensorsTopic, _tempJson);
-    
+
     yield(); // Feed watchdog periodically
   }
   
@@ -258,7 +259,7 @@ void WioGreenhouseApp::loop()
   {
     // Update relays and fan if we updated sensors, or have been overridden.
     if (sensorsUpdate != 2 ||
-        _relayOverride[0] != 0 || _relayOverride[1] != 0 || _fanOverride != 0)
+        _relayOverride[0] != 0 || _relayOverride[1] != 0 || _fan.IsFanOverridden())
     {
       /*printTime();
       Serial.print("Updating relays, free heap: ");
@@ -268,11 +269,15 @@ void WioGreenhouseApp::loop()
       bool relay2Changed = updateRelay(1);
       if (relay1Changed || relay2Changed)
       {
-        getRelaysJson(_tempJson, 80);
+        getRelaysJson(_tempJson, TEMP_JSON_SIZE);
         pushUpdate(relayTopic, _tempJson);
       }
 
-      updateFan();
+      if (_fan.updateFan())
+      {
+        getFansJson(_tempJson, TEMP_JSON_SIZE);
+        pushUpdate(fanTopic, _tempJson);
+      }
 
       yield(); // Feed watchdog periodically
     }
@@ -282,7 +287,7 @@ void WioGreenhouseApp::loop()
 }
 
 /**
- * Uploads sensor readings to MQTT broker.
+ * Uploads sensor readings and other status to MQTT broker.
  */
 bool WioGreenhouseApp::pushUpdate(const char *topic, const char *json, bool retained /*=false*/)
 {
@@ -325,6 +330,11 @@ void WioGreenhouseApp::getRelaysJson(char *jsonOut, size_t bufferSize) const
   snprintf(jsonOut, bufferSize,
     "{ \"relay1\": %d, \"relay2\": %d }",
     _relayState[0], _relayState[1] );
+}
+
+void WioGreenhouseApp::getFansJson(char *jsonOut, size_t bufferSize) const
+{
+  snprintf(jsonOut, bufferSize, "{ \"fan1\": %d }", _fan.IsFanOn());
 }
 
 /**
@@ -388,38 +398,6 @@ bool WioGreenhouseApp::updateRelay(uint8_t relayIndex)
   {
     return false;
   }
-}
-
-bool WioGreenhouseApp::updateFan()
-{
-  if (_fanOverride != 0)
-  {
-    if (_fanOverrideTimer.IsItTime())
-    {
-      _fanOverride = 0;
-      printTime(); Serial.println("Fan override has expired, setting back.");
-    }
-    else
-    {
-      return false; // Fan is overridden, don't change state.
-    }
-  }
-
-  if (_devices.getHum() > _fanHumidityThreshold && !_fanOn)
-  {
-    Serial.println("Turning fan ON");
-    digitalWrite(fanPin, HIGH);
-    _fanTimer.Reset();
-    _fanOn = true;
-  }
-  else if (_fanOn && _fanTimer.IsItTime())
-  {
-    Serial.println("Turning fan OFF");
-    digitalWrite(fanPin, LOW);
-    _fanOn = false;
-  }
-
-  return true;
 }
 
 /**
@@ -514,18 +492,12 @@ void WioGreenhouseApp::handleMQTTMessage(char* topic, byte* payload, unsigned in
     {
       if (fanConfig["state"] == "on")
       {
-        _fanOn = true;
-        digitalWrite(fanPin, HIGH);
-        _fanOverride = 1;
-        _fanOverrideTimer.Reset();
+        _fan.setOverride(true);
         printTime(); Serial.println("Fan turned ON via config");
       }
       else if (fanConfig["state"] == "off")
       {
-        _fanOn = false;
-        digitalWrite(fanPin, LOW);
-        _fanOverride = 2;
-        _fanOverrideTimer.Reset();
+        _fan.setOverride(false);
         printTime(); Serial.println("Fan turned OFF via config");
       }
     }
@@ -533,11 +505,15 @@ void WioGreenhouseApp::handleMQTTMessage(char* topic, byte* payload, unsigned in
     if (fanConfig.containsKey("humidity") )
     {
       uint8_t humidityThreshold = fanConfig["humidity"].as<uint8_t>();
-      if (humidityThreshold >= 20 && humidityThreshold <= 100)
-      {
-        _fanHumidityThreshold = humidityThreshold;
-        printTime(); Serial.print("Fan humidity threshold set to "); Serial.println(_fanHumidityThreshold);
-      }
+      _fan.setHumidityThreshold(humidityThreshold);
+      printTime(); Serial.print("Fan humidity threshold set to "); Serial.println(humidityThreshold);
+    }
+
+    if (fanConfig.containsKey("minimumRun"))
+    {
+      uint8_t minimumRun = fanConfig["minimumRun"].as<uint8_t>();
+      _fan.setMinimumRun(minimumRun);
+      printTime(); Serial.print("Fan minimum runtime set to "); Serial.println(minimumRun); 
     }
   }
 
@@ -562,7 +538,7 @@ void WioGreenhouseApp::handleMQTTMessage(char* topic, byte* payload, unsigned in
 
 /**
  * Sets or unsets the relay for a specified amount of time.
- * @param delay Amount of time until relay resets back, in ms. Pass 0 to leave the delay unchanged.
+ * @param delay Amount of time that the relay will remain overriden, in ms. Pass 0 to leave the delay unchanged.
  * @return The actual delay that was set, in ms.
 */
 unsigned long WioGreenhouseApp::setRelay(uint8_t relayIndex, bool on, unsigned long delay)
@@ -587,16 +563,14 @@ unsigned long WioGreenhouseApp::setRelay(uint8_t relayIndex, bool on, unsigned l
   if (on)
   {
     _relayOverride[relayIndex] = 1;
-    _relayTimer[relayIndex].setDelay(newDelay);
-    _relayTimer[relayIndex].Reset();
-    return RELAY_OVERRIDE;
   }
   else
   {
     _relayOverride[relayIndex] = 2;
-    _relayTimer[relayIndex].setDelay(newDelay);
-    _relayTimer[relayIndex].Reset();
   }
+
+  _relayTimer[relayIndex].setDelay(newDelay);
+  _relayTimer[relayIndex].Reset();
 
   return newDelay;
 }

@@ -6,6 +6,7 @@
 #include <PubSubClient.h>
 #include "WioGreenhouseDeviceMgr.h"
 #include "WioGreenhouseServer.h"
+#include "WioGreenhouseFan.h"
 
 class WioGreenhouseApp {
 public:
@@ -34,7 +35,10 @@ public:
     unsigned long getRelayDelay(uint8_t relayIndex) const { return _relayTimer[relayIndex].getDelay(); }
     unsigned long setRelay(uint8_t relayIndex, bool on, unsigned long delay);
 
-    bool isFanOn() const { return _fanOn; }
+    bool isFanOn() const { return _fan.IsFanOn(); }
+    unsigned long setFan(bool on, unsigned long delay) { return _fan.setFan(on, delay); }
+    uint8_t getFanHumidityThreshold() const { return _fan.getHumidityThreshold(); }
+    uint8_t getFanMinimumRun() const { return _fan.getMinimumRun(); }
 
     WioGreenhouseDeviceMgr& getDevices() { return _devices; }
     static WioGreenhouseApp& getApp() { return *_singleton; }
@@ -46,10 +50,10 @@ private:
     bool initHTTPServer();
     bool pushUpdate(const char *topic, const char *json, bool retained = false);
     bool updateRelay(uint8_t relayIndex);
-    bool updateFan();
 
     void getSensorsJson(char *jsonOut, size_t bufferSize) const;
     void getRelaysJson(char *jsonOut, size_t bufferSize) const;
+    void getFansJson(char *jsonOut, size_t bufferSize) const;
 
     static void mqttCallback(char* topic, byte* payload, unsigned int length);
     void handleMQTTMessage(char* topic, byte* payload, unsigned int length);
@@ -65,7 +69,7 @@ private:
     TimerCounter _powerTimer;
 
     const int8_t RELAY_ALWAYSON = -1;
-    const unsigned long RELAY_OVERRIDE = 60 * 60 * 1000; /// If relay overriden via API, this is how long the override will hold.
+    const unsigned long RELAY_OVERRIDE = 30 * 60 * 1000; /// If relay overriden via API, this is how long the override will hold.
     bool _relayState[2] = { false, false };
     unsigned char _relayOverride[2] = { 0, 0 }; /// 0 if not overridden (driven by time), 1 is override on, 2 is override off
     TimerCounter _relayTimer[2] = { RELAY_OVERRIDE, RELAY_OVERRIDE };
@@ -74,12 +78,7 @@ private:
 
     char _deviceName[20] = { 0 };
 
-    const unsigned long FAN_INTERVAL = 2 * 60 * 1000; /// How often to turn the fan on/off, in ms
-    TimerCounter _fanTimer; // Timer for fan control
-    TimerCounter _fanOverrideTimer; // Timer for fan override
-    bool         _fanOn = false; // Current state of the fan
-    uint8_t      _fanOverride = 0; // 0 if not overridden (driven by humidity), 1 is override on, 2 is override off
-    uint8_t      _fanHumidityThreshold = 70; // Humidity threshold for turning the fan on
+    WioGreenhouseFan _fan;
 
     WiFiClient   _wifiClient;
     PubSubClient _pubSubClient;
