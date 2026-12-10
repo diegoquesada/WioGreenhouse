@@ -24,6 +24,7 @@ private:
 
     void getHomepage();
     void getStatus();
+    String getRelayOnBehaviour(uint8_t relayIndex) const;
     void getDate();
     void getTime();
     void setRelay();

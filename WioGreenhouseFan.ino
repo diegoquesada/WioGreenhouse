@@ -84,11 +84,13 @@ bool WioGreenhouseFan::updateFan()
   {
     if (_fanTimer.IsItTime())
     {
-      // Running timer expired, turn the fan off and record last time it run.
-        Serial.println("Turning fan OFF due to timer expiry.");
+        // Running timer expired, turn the fan off and record last time it run.
         digitalWrite(_fanPin, LOW);
         _fanLastRun = millis();
         _fanOn = false;
+
+        WioGreenhouseApp::getApp().printTime();
+        Serial.println("Turning fan OFF due to timer expiry.");
         return true;
     }
   }
@@ -98,10 +100,12 @@ bool WioGreenhouseFan::updateFan()
     float humidity = WioGreenhouseApp::getApp().getDevices().getHum();
     if (humidity > _fanHumidityThreshold)
     {
-        Serial.println("Turning fan ON due to high humidity.");
         digitalWrite(_fanPin, HIGH);
         _fanTimer.Reset();
         _fanOn = true;
+
+        WioGreenhouseApp::getApp().printTime();
+        Serial.println("Turning fan ON due to high humidity.");
         return true;
     }
     else
@@ -109,12 +113,14 @@ bool WioGreenhouseFan::updateFan()
       // Check if the fan has been off for longer than required by our
       // minimum runtime threshold.
       unsigned long maxTimeOff = (unsigned long)(60 - _fanMinimumRun) * 60 * 1000;
-      if ((_fanLastRun + maxTimeOff) > millis())
+      if ((millis() - _fanLastRun) > maxTimeOff)
       {
-        Serial.println("Turning fan ON due to required minimum runtime.");
         digitalWrite(_fanPin, HIGH);
         _fanTimer.Reset();
         _fanOn = true;
+
+        WioGreenhouseApp::getApp().printTime();
+        Serial.println("Turning fan ON due to required minimum runtime.");
         return true;
       }
     }

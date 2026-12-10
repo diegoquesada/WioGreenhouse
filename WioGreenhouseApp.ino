@@ -20,7 +20,7 @@ const int relayPin[] = { 12, 13 }; // Relay pins
 const int enablePin = 15; // Enable power to other pins
 const uint8_t MAX_RELAYS = 2;
 
-const char versionString[] = "WioGreenhouse 2026.5";
+const char versionString[] = "WioGreenhouse 2026.6";
 
 WiFiUDP udp;
 mDNSResolver::Resolver resolver(udp);
@@ -365,7 +365,7 @@ bool WioGreenhouseApp::updateRelay(uint8_t relayIndex)
   {
     _relayState[relayIndex] = (_relayOverride[relayIndex] == 1); // 1 means overridden to on, 2 means overridden to off
   }
-  else if (relayOnTime[relayIndex] == RELAY_ALWAYSON) // Special case for always on
+  else if (_relayOnTime[relayIndex] == RELAY_ALWAYSON) // Special case for always on
   {
     _relayState[relayIndex] = true;
   }
@@ -373,7 +373,7 @@ bool WioGreenhouseApp::updateRelay(uint8_t relayIndex)
   {
     time_t now = time(nullptr);
     tm *tm = localtime(&now);
-    _relayState[relayIndex] = tm->tm_hour > relayOnTime[relayIndex] && tm->tm_hour < relayOffTime[relayIndex];
+    _relayState[relayIndex] = tm->tm_hour >= _relayOnTime[relayIndex] && tm->tm_hour < _relayOffTime[relayIndex];
   }
 
   // If the relay state changed, set pin and push to MQTT.
@@ -468,13 +468,13 @@ void WioGreenhouseApp::handleMQTTMessage(char* topic, byte* payload, unsigned in
         {
           int timeOn = relayConfig["timeOn"].as<int>();
           int timeOff = relayConfig["timeOff"].as<int>();
-          relayOnTime[i] = timeOn;
-          relayOffTime[i] = timeOff;
+          _relayOnTime[i] = timeOn;
+          _relayOffTime[i] = timeOff;
           //printTime(); Serial.println("relay " + String(i) + ": timeOn=" + String(timeOn) + ", timeOff=" + String(timeOff));
         }
         else if (relayConfig.containsKey("on") && relayConfig["on"] == "always")
         {
-          relayOnTime[i] = RELAY_ALWAYSON;
+          _relayOnTime[i] = RELAY_ALWAYSON;
           //printTime(); Serial.println("relay " + String(i) + ": always on");
         }
         else
