@@ -20,7 +20,7 @@ const int relayPin[] = { 12, 13 }; // Relay pins
 const int enablePin = 15; // Enable power to other pins
 const uint8_t MAX_RELAYS = 2;
 
-const char versionString[] = "WioGreenhouse 2026.6";
+const char versionString[] = "WioGreenhouse v1.5;
 
 WiFiUDP udp;
 mDNSResolver::Resolver resolver(udp);
