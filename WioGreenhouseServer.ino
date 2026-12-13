@@ -93,12 +93,14 @@ void WioGreenhouseServer::getStatus()
       String( "\n    \"relay1\": {") +
       String( "\n      \"on\": ")        + (_app.isRelayOn(0) ? "true, " : "false, ") +
       String( "\n      \"override\": " ) + (_app.getRelayOverride(0) ? "true, " : "false, ") +
-      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(0)) +
+      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(0)) + "," +
+      String( "\n      \"onBehaviour\": ") + getRelayOnBehaviour(0) +
       String( "\n    },") +
       String( "\n    \"relay2\": {") +
       String( "\n      \"on\": ")        + (_app.isRelayOn(1) ? "true, " : "false, ") +
       String( "\n      \"override\": ")  + (_app.getRelayOverride(1) ? "true, " : "false, ") +
-      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(1)) +
+      String( "\n      \"delay\": ")     + String(_app.getRelayDelay(1)) + "," +
+      String( "\n      \"onBehaviour\": ") + getRelayOnBehaviour(1) +
       String( "\n    }") +
       String( "\n  },") +
       String( "\n  \"fan\": {") +
@@ -108,6 +110,21 @@ void WioGreenhouseServer::getStatus()
       String( "\n  }") +
       String( "\n}\n"));
   }
+}
+
+String WioGreenhouseServer::getRelayOnBehaviour(uint8_t relayIndex) const
+{
+   if (_app.getRelayOnTime(relayIndex) == WioGreenhouseApp::RELAY_ALWAYSON)
+   {
+    return String("{ \"on\": \"always\" }");
+   }
+   else
+   {
+    return String(
+      "{\"on\": \"time\", "
+       "\"timeOn\": " + String(_app.getRelayOnTime(relayIndex)) + ", " +
+       "\"timeOff\": " + String(_app.getRelayOffTime(relayIndex)) + "}");
+   }
 }
 
 void WioGreenhouseServer::getDate()

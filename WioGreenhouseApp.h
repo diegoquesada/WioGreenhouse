@@ -10,6 +10,9 @@
 
 class WioGreenhouseApp {
 public:
+    static const int8_t RELAY_ALWAYSON = -1;
+
+public:
     WioGreenhouseApp();
 
     void setup();
@@ -30,10 +33,17 @@ public:
     String getDeviceName() const { return String(_deviceName); }
     void printTime(); /// Prints the current internal time since boot on the serial
 
-    bool isRelayOn(uint8_t relayIndex) const { return _relayState[relayIndex]; }
-    bool getRelayOverride(uint8_t relayIndex) const { return _relayOverride[relayIndex]; }
-    unsigned long getRelayDelay(uint8_t relayIndex) const { return _relayTimer[relayIndex].getDelay(); }
+    bool isRelayOn(uint8_t relayIndex) const
+        { return relayIndex < 2 ? _relayState[relayIndex] : false; }
+    bool getRelayOverride(uint8_t relayIndex) const
+        { return relayIndex < 2 ? _relayOverride[relayIndex] : false; }
+    unsigned long getRelayDelay(uint8_t relayIndex) const
+        { return relayIndex < 2 ? _relayTimer[relayIndex].getDelay() : 0; }
     unsigned long setRelay(uint8_t relayIndex, bool on, unsigned long delay);
+    int8_t getRelayOnTime(uint8_t relayIndex) const
+        { return relayIndex < 2 ? _relayOnTime[relayIndex] : RELAY_ALWAYSON; }
+    int8_t getRelayOffTime(uint8_t relayIndex) const
+        { return relayIndex < 2 ? _relayOffTime[relayIndex] : RELAY_ALWAYSON; }
 
     bool isFanOn() const { return _fan.IsFanOn(); }
     unsigned long setFan(bool on, unsigned long delay) { return _fan.setFan(on, delay); }
@@ -68,13 +78,12 @@ private:
     const unsigned long POWER_INTERVAL = 30 * 1000; /// In power saving mode, turn off after this interval
     TimerCounter _powerTimer;
 
-    const int8_t RELAY_ALWAYSON = -1;
     const unsigned long RELAY_OVERRIDE = 30 * 60 * 1000; /// If relay overriden via API, this is how long the override will hold.
     bool _relayState[2] = { false, false };
     unsigned char _relayOverride[2] = { 0, 0 }; /// 0 if not overridden (driven by time), 1 is override on, 2 is override off
     TimerCounter _relayTimer[2] = { RELAY_OVERRIDE, RELAY_OVERRIDE };
-    int8_t relayOnTime[2] = { RELAY_ALWAYSON, 6 }; /// Hour of the day when the relay should be on; RELAY_ALWAYSON for always on.
-    int8_t relayOffTime[2] = { RELAY_ALWAYSON, 20 }; /// Hour of the day when the relay should be off.
+    int8_t _relayOnTime[2] = { RELAY_ALWAYSON, 6 }; /// Hour of the day when the relay should be on; RELAY_ALWAYSON for always on.
+    int8_t _relayOffTime[2] = { RELAY_ALWAYSON, 20 }; /// Hour of the day when the relay should be off.
 
     char _deviceName[20] = { 0 };
 
