@@ -129,7 +129,7 @@ uint8_t WioGreenhouseDeviceMgr::updateSensors()
         _lux = event.light;
         _sensorsStatus |= SENSORS_STATUS_LIGHTOK;
         
-        Serial.printf("Lux: %.2f lx", _lux);
+        Serial.printf("Lux: %.2f lx  ", _lux);
       }
       else
       {
