@@ -20,7 +20,7 @@ const int relayPin[] = { 12, 13 }; // Relay pins
 const int enablePin = 15; // Enable power to other pins
 const uint8_t MAX_RELAYS = 2;
 
-const char versionString[] = "WioGreenhouse v1.5";
+const char versionString[] = "WioGreenhouse v1.6";
 
 WiFiUDP udp;
 mDNSResolver::Resolver resolver(udp);
@@ -30,7 +30,7 @@ const uint16_t mqttPort = 1883;
 const char *sensorsTopic = "sensors";
 const char *relayTopic = "relays";
 const char *fanTopic = "fans";
-const char *clientID = "wioclient1";
+const char *clientID[] = { "wioclient1", "wioclient2" };
 
 #define RTC_UTC_TEST 1743198195
 #define MYTZ TZ_America_Toronto
@@ -155,11 +155,16 @@ bool WioGreenhouseApp::connectMQTT()
 {
   if (!_pubSubClient.connected())
   {
-    printTime(); Serial.println("Attempting to connect to MQTT.");
+    //printTime(); Serial.println("Attempting to connect to MQTT.");
 
-    if (_pubSubClient.connect(clientID, mqttUserName, mqttPassword))
+    uint32_t serial = getSerialNumber();
+    uint8_t clientIdx = (serial & 0XFF) == 0xC7 ? 0 : 1;
+
+    if (_pubSubClient.connect(
+      clientID[clientIdx], mqttUserName[clientIdx], mqttPassword[clientIdx]))
     {
-      printTime(); Serial.println("Connected to MQTT broker.");
+      printTime();
+      Serial.printf("Connected to MQTT broker as %s.\n", mqttUserName[clientIdx]);
     }
     else
     {
@@ -321,8 +326,8 @@ bool WioGreenhouseApp::pushUpdate(const char *topic, const char *json, bool reta
 void WioGreenhouseApp::getSensorsJson(char *jsonOut, size_t bufferSize) const
 {
   snprintf(jsonOut, bufferSize,
-    "{ \"temperature\": %.2f, \"humidity\": %.2f, \"lux\": %lu }",
-    _devices.getTemp(), _devices.getHum(), _devices.getLux() );
+    "{ \"temperature\": %.2f, \"humidity\": %.2f, \"lux\": %lu, \"pressure\": %.2f }",
+    _devices.getTemp(), _devices.getHum(), _devices.getLux(), _devices.getPressure() / 1000 );
 }
 
 void WioGreenhouseApp::getRelaysJson(char *jsonOut, size_t bufferSize) const
