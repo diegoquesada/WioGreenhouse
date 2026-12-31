@@ -206,7 +206,8 @@ void WioGreenhouseServer::getSensors()
     send(200, "application/json",
       String("{\n  \"temperature\": ") + _app.getDevices().getTemp() + ", " +
       String( "\n  \"humidity\": ")    + _app.getDevices().getHum() + ", " +
-      String( "\n  \"lux\": ")         + _app.getDevices().getLux() + "\n}\n");
+      String( "\n  \"lux\": ")         + _app.getDevices().getLux() + ", " +
+      String( "\n  \"pressure\": ")    + _app.getDevices().getPressure() + "\n}\n");
   }
 }
 

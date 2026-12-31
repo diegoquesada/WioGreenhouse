@@ -10,10 +10,13 @@
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
 #include <Adafruit_TSL2561_U.h>
+#include <DFRobot_BMP3XX.h>
 
 const int dhtPin = 14;
 
 Adafruit_TSL2561_Unified tsl = Adafruit_TSL2561_Unified(TSL2561_ADDR_LOW, 12345);
+
+DFRobot_BMP388_I2C pressureSensor(&Wire, pressureSensor.eSDOGND);
 
 WioGreenhouseDeviceMgr::WioGreenhouseDeviceMgr(unsigned long updateInterval) :
     _updateTimer(updateInterval),
@@ -37,8 +40,52 @@ void WioGreenhouseDeviceMgr::setup()
   {
     tsl.setGain(TSL2561_GAIN_1X);
     tsl.setIntegrationTime(TSL2561_INTEGRATIONTIME_101MS);
-    Serial.println("Found TSL2561 sensor.");
+    Serial.printf("Found TSL2561 sensor at 0x%x.\n", TSL2561_ADDR_LOW);
   }
+
+  initPressureSensor();
+}
+
+uint8_t WioGreenhouseDeviceMgr::initPressureSensor()
+{
+  int32_t res;
+  uint8_t attempts = 0;
+  while ((res = pressureSensor.begin()) == ERR_DATA_BUS && attempts < 3)
+  {
+    attempts++;
+    delay(1000);
+  }
+
+  if (res == ERR_DATA_BUS)
+  {
+    Serial.println("BMP388 Data bus error.");
+    return 1;
+  }
+  else if (res == ERR_IC_VERSION)
+  {
+    Serial.println("BMP388 chip versions don't match.");
+    return 2;
+  }
+
+  attempts = 0;
+  while (!pressureSensor.setSamplingMode(pressureSensor.eLowPrecision) && attempts < 3)
+  {
+    res = -10;
+    Serial.println("BMP388 failed to set sampling mode, retrying.");
+    attempts++;
+    delay(3000);
+  }
+
+  if (res != ERR_OK)
+  {
+    return 2;
+  }
+
+  _pressureSensorAvailable = true;
+
+  Serial.printf("Found BMP388 sensor at 0x%x.\n", DFROBOT_BMP3XX_I2C_ADDR_SDO_GND);
+
+  return 0;
 }
 
 //--------------------------------------------------------------------------------
@@ -61,35 +108,55 @@ uint8_t WioGreenhouseDeviceMgr::updateSensors()
     {
       _sensorsStatus = SENSORS_STATUS_TEMPHUMOK;
 
-      if (_luxSensorAvailable)
-      {
-        sensors_event_t event;
-        tsl.getEvent(&event);
-        if (event.light)
-        {
-          _lux = event.light;
-          _sensorsStatus |= SENSORS_STATUS_LIGHTOK;
-          //Serial.println("Lux sensor OK");
-        }
-      }
-      else
-      {
-        _lux = 0.0;
-      }
-
       Serial.print("Humidity: ");
       Serial.print(_temp_hum_val[0]);
-      Serial.print(" %\tTemperature: ");
+      Serial.print(" %  Temperature: ");
       Serial.print(_temp_hum_val[1]);
-      Serial.print(" *C\tLux: ");
-      Serial.println(_lux);
+      Serial.print(" *C  ");
     }
     else
     {
-      Serial.println("Failed to get temperature and humidity.");
+      Serial.print("Failed to get temperature and humidity.");
+      _temp_hum_val[0] = _temp_hum_val[1] = 0.0;
       _sensorsStatus = SENSORS_STATUS_ERROR;
     }
-  
+
+    if (_luxSensorAvailable)
+    {
+      sensors_event_t event;
+      if (tsl.getEvent(&event))
+      {
+        _lux = event.light;
+        _sensorsStatus |= SENSORS_STATUS_LIGHTOK;
+        
+        Serial.printf("Lux: %.2f lx  ", _lux);
+      }
+      else
+      {
+        // Sensor saturated.
+        // TODO: implement automatic gain/integration adjustments.
+        _lux = 0.0;
+      }
+    }
+    else
+    {
+      _lux = 0.0;
+    }
+
+    if (_pressureSensorAvailable)
+    {
+      _pressure = pressureSensor.readPressPa();
+      _sensorsStatus |= SENSORS_STATUS_PRESSUREOK;
+
+      Serial.printf("Pressure: %.2f kPa", _pressure/1000);
+    }
+    else
+    {
+      _pressure = 0.0;
+    }
+
+    Serial.println();
+
     _updateTimer.Reset();
 
     return (_sensorsStatus != SENSORS_STATUS_ERROR); // Return success=1 or failure=0
